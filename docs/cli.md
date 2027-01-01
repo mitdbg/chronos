@@ -6,10 +6,8 @@ opens its configured stores, calls the API, prints the returned data, and closes
 connections. Stored data persists; the CLI keeps no background connection or
 current-branch state.
 
-Use the CLI to get started, explore a workspace, and write small scripts. For
-agents, long-running services, or many clients at once, use the
-[gateway](../packages/chronos-gateway/README.md), which stays running and gives
-each client ordinary PostgreSQL access to its own branch.
+Use the CLI to get started, explore a workspace, and write small scripts. Use the
+[gateway](../packages/chronos-gateway/README.md) for agents and long-running use.
 
 ## Install
 
