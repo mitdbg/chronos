@@ -6,6 +6,9 @@ opens its configured stores, calls the API, prints the returned data, and closes
 connections. Stored data persists; the CLI keeps no background connection or
 current-branch state.
 
+Use the CLI to get started, explore a workspace, and write small scripts. Use the
+[gateway](../packages/chronos-gateway/README.md) for agents and long-running use.
+
 ## Install
 
 The CLI ships with `chronos-core`. Follow [installation](installation.md) for
@@ -121,6 +124,25 @@ After registration, use the branch-session `query` and `execute` commands for
 managed reads and writes. See [integration](integration.md) before adopting
 application data; direct access to the original table bypasses Chronos.
 
+`table info --store NAME TABLE` calls `describe_table()` and prints whether the
+table exists, whether it is registered, its primary key, and its columns as
+`name`/`type` pairs. Registered tables are described from Chronos's table
+registry, reread on every call, so the answer is current right after
+registration, including registration by another process. A table that exists
+but is not registered is described from the database, with `primary_key` set to
+`null`; a missing table reports `exists: false` and exits 0. Schema is not
+branched, so the answer is the same on every branch and the command takes no
+`--branch`.
+
+```sh
+chronos table info --store app items
+```
+
+```json
+{"table": "items", "exists": true, "registered": true, "primary_key": ["id"],
+ "columns": [{"name": "id", "type": "INTEGER"}, {"name": "value", "type": "TEXT"}]}
+```
+
 SQL accepts text, `--file PATH`, or `--stdin`. Piped input is read automatically
 when no source is supplied. Sources are mutually exclusive; SQL is passed to the
 API without splitting scripts. `--params` accepts a JSON object of named values.
@@ -133,6 +155,34 @@ chronos execute --store app --branch experiment \
 chronos query --store app --file query.sql
 printf 'SELECT * FROM items' | chronos query --store app
 ```
+
+`upsert --store NAME TABLE ROWS` calls the branch session's `upsert_rows()`: rows
+are a JSON array of objects, inserted or replaced by the table's registered
+primary key. Use it where SQL `INSERT ... ON CONFLICT DO UPDATE` is not accepted.
+`transaction --store NAME OPERATIONS` runs several writes on one branch inside the
+session's `transaction()`, so they commit or roll back together. Operations are
+a JSON array; each one is keyed by the command it stands for:
+`{"execute": SQL, "params": {...}}` or `{"upsert": TABLE, "rows": [...]}`. The
+result is the list of the API's per-operation results. Both commands accept
+JSON text, `--file`, or `--stdin`, like the Qdrant point commands.
+
+```sh
+chronos upsert items '[{"id": 1, "value": "updated"}]' --store app --branch experiment
+chronos transaction --store app --branch experiment '[
+  {"upsert": "objects", "rows": [{"key": "a", "body": "..."}]},
+  {"execute": "INSERT INTO catalog (key) VALUES (:key)", "params": {"key": "a"}}
+]'
+```
+
+`branch create` and `checkpoint create` accept `--metadata` with a JSON object,
+passed to the workspace API. Branch and checkpoint records with metadata are
+read from one named SQL store, because the workspace API lists only branch
+names: `branch list --store NAME` prints that store's branch records,
+`branch update-metadata BRANCH METADATA --store NAME` replaces a branch's
+metadata, and `checkpoint list --store NAME` prints checkpoint records,
+optionally narrowed by `--branch` and `--metadata-filter` (a JSON object of
+values to match). Without shared metadata, `update-metadata` changes only the
+named store's record.
 
 Qdrant requires `chronos-core[qdrant]`. Register collections, then use point and
 search commands on a selected store. Dense vectors and payloads are JSON; point
