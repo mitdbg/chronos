@@ -137,7 +137,11 @@ def _database_url(value: Any, root: Path, field: str, *, kind: str | None = None
         raise WorkspaceConfigError(f"{field} requires persistent storage, not an in-memory database.")
     # Decode the URL's filename before resolving it, then encode the complete
     # path so characters in the config directory cannot become URL syntax.
-    decoded = unquote(local)
+    # Lossy decoding can silently redirect different filenames to the same database.
+    try:
+        decoded = unquote(local, errors="strict")
+    except UnicodeDecodeError as error:
+        raise WorkspaceConfigError(f"{field} must encode a valid UTF-8 filename.") from error
     # An encoded leading tilde is a literal filename, not a home-directory
     # request. Join it to the root before _local_path expands unescaped '~'.
     location = _local_path(decoded if local.startswith("~") else root / decoded, root, field)

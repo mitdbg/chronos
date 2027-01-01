@@ -97,6 +97,19 @@ class TestWorkspaceConfiguration:
         opened.assert_not_called()
         assert list(tmp_path.iterdir()) == [config]
 
+    @pytest.mark.parametrize("filename", ["caf%E9", "caf%FF"])
+    def test_invalid_utf8_does_not_select_a_replacement_filename(self, tmp_path: Path, filename: str) -> None:
+        config = tmp_path / "chronos.toml"
+        config.write_text(f'[stores.app]\nkind="sqlite"\ndatabase_url="sqlite:///{filename}.sqlite"')
+        with pytest.raises(WorkspaceConfigError, match="UTF-8"):
+            load_workspace_config(config)
+
+    def test_explicit_replacement_character_is_a_valid_filename(self, tmp_path: Path) -> None:
+        config = tmp_path / "chronos.toml"
+        config.write_text('[stores.app]\nkind="sqlite"\ndatabase_url="sqlite:///caf%EF%BF%BD.sqlite"')
+        loaded = load_workspace_config(config)
+        assert loaded.stores["app"].connection.database_url == f"sqlite:///{tmp_path / 'caf%EF%BF%BD.sqlite'}"
+
     def test_encoded_filename_preserves_api_url(self, tmp_path: Path) -> None:
         config = tmp_path / "chronos.toml"
         config.write_text('[stores.app]\nkind="sqlite"\ndatabase_url="sqlite:///literal%252Ename.sqlite"')
