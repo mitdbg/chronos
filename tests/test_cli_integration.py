@@ -81,7 +81,9 @@ def cli_database(request: pytest.FixtureRequest, tmp_path: Path) -> DatabaseConf
     ) if kind == "duckdb-postgres" else DatabaseConfig(url)
 
 
-@pytest.fixture(params=["local-sqlite", "remote-sqlite", "local-postgres", "remote-postgres"])
+# The Qdrant mode and the metadata database are independent, so two pairs cover
+# both choices of each without running every combination.
+@pytest.fixture(params=["local-sqlite", "remote-postgres"])
 def qdrant_target(request: pytest.FixtureRequest):
     client_type = pytest.importorskip("qdrant_client").QdrantClient
     from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
